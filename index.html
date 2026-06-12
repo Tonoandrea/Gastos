@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gastos Toño Andrea</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.0/index.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #ffffff;
+        }
+        .input-field {
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            color: #ffffff;
+            border-radius: 0.5rem;
+            padding: 0.75rem;
+            width: 100%;
+            transition: border-color 0.2s;
+        }
+        .input-field:focus {
+            outline: none;
+            border-color: #10b981;
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+        }
+        .btn-add {
+            background-color: #10b981;
+            color: white;
+            font-weight: bold;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            width: 100%;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-add:hover {
+            background-color: #059669;
+        }
+        .btn-add:active {
+            transform: scale(0.98);
+        }
+        .btn-delete {
+            background-color: #ef4444;
+            color: white;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.375rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .btn-delete:hover {
+            background-color: #dc2626;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 flex justify-center">
+    <div class="w-full max-w-lg space-y-6">
+        <!-- Header -->
+        <header class="text-center py-4 border-b border-slate-700">
+            <h1 class="text-3xl font-bold text-emerald-400">Gastos Toño Andrea</h1>
+        </header>
+
+        <!-- Budget -->
+        <section class="bg-slate-800 p-5 rounded-xl border border-slate-700">
+            <label class="block text-sm font-semibold text-slate-300 mb-2">Presupuesto Máximo (€)</label>
+            <input type="number" id="maxBudget" step="0.01" class="input-field text-right text-xl font-mono" placeholder="0.00">
+            <div class="mt-4 flex justify-between text-sm">
+                <span class="text-slate-400">Gastado: <span id="spentAmount" class="text-red-400 font-mono font-bold">0.00 €</span></span>
+                <span class="text-slate-400">Restante: <span id="remainingAmount" class="text-emerald-400 font-mono font-bold">0.00 €</span></span>
+            </div>
+            <div class="w-full bg-slate-700 rounded-full h-2 mt-3">
+                <div id="progressBar" class="bg-emerald-500 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+        </section>
+
+        <!-- New Expense Form -->
+        <section class="bg-slate-800 p-5 rounded-xl border border-slate-700">
+            <h2 class="text-lg font-semibold mb-4 text-slate-200">Registrar Nuevo Gasto</h2>
+            
+            <div class="mb-4">
+                <label class="block text-xs font-medium text-slate-400 mb-1">Fecha</label>
+                <input type="date" id="expenseDate" class="input-field">
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Importe (€)</label>
+                    <input type="text" id="expenseAmount" inputmode="decimal" class="input-field text-right font-mono" placeholder="0.00">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Descripción</label>
+                    <input type="text" id="expenseDesc" class="input-field" placeholder="Ej: Comida">
+                </div>
+            </div>
+
+            <button id="addBtn" class="btn-add flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
+                </svg>
+                Añadir Gasto
+            </button>
+            <p id="errorMsg" class="text-red-400 text-xs text-center mt-2 hidden font-semibold">⚠️ Rellena todos los campos correctamente.</p>
+        </section>
+
+        <!-- History -->
+        <section class="bg-slate-800 p-5 rounded-xl border border-slate-700">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-semibold text-slate-200">Historial</h2>
+                <select id="historyFilter" class="input-field w-auto text-sm py-2 cursor-pointer">
+                    <option value="all">Todas las fechas</option>
+                    <option value="thisMonth">Este mes</option>
+                </select>
+            </div>
+
+            <div id="expenseList" class="space-y-3 max-h-80 overflow-y-auto pr-2">
+                <div class="text-center text-slate-500 py-6 text-sm">No hay gastos registrados.</div>
+            </div>
+            
+            <div id="filterTotalBox" class="mt-4 pt-3 border-t border-slate-700 flex justify-between items-center hidden">
+                <span class="text-sm text-slate-400">Total filtrado:</span>
+                <span id="filterTotalAmount" class="font-mono font-bold text-xl text-white">0.00 €</span>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log("Aplicación iniciada correctamente");
+
+            // Estado
+            let expenses = JSON.parse(localStorage.getItem('ta_expenses') || '[]');
+            let maxBudget = parseFloat(localStorage.getItem('ta_maxBudget') || '0');
+
+            // Elementos del DOM
+            const maxBudgetInput = document.getElementById('maxBudget');
+            const expenseDateInput = document.getElementById('expenseDate');
+            const expenseAmountInput = document.getElementById('expenseAmount');
+            const expenseDescInput = document.getElementById('expenseDesc');
+            const addBtn = document.getElementById('addBtn');
+            const errorMsg = document.getElementById('errorMsg');
+            const expenseList = document.getElementById('expenseList');
+            const historyFilter = document.getElementById('historyFilter');
+            const spentAmountEl = document.getElementById('spentAmount');
+            const remainingAmountEl = document.getElementById('remainingAmount');
+            const progressBar = document.getElementById('progressBar');
+            const filterTotalBox = document.getElementById('filterTotalBox');
+            const filterTotalAmountEl = document.getElementById('filterTotalAmount');
+
+            // Inicialización
+            function init() {
+                const today = new Date().toISOString().split('T')[0];
+                expenseDateInput.value = today;
+                if (maxBudget > 0) maxBudgetInput.value = maxBudget;
+                updateBudgetUI();
+                renderExpenses();
+                updateFilterOptions();
+            }
+
+            function save() {
+                localStorage.setItem('ta_expenses', JSON.stringify(expenses));
+                localStorage.setItem('ta_maxBudget', maxBudget.toString());
+            }
+
+            function updateBudgetUI() {
+                const total = expenses.reduce((sum, exp) => sum + exp.amount, 0);
+                const remaining = maxBudget - total;
+                
+                spentAmountEl.textContent = total.toFixed(2) + ' €';
+                remainingAmountEl.textContent = remaining.toFixed(2) + ' €';
+
+                if (maxBudget > 0) {
+                    const pct = Math.min((total / maxBudget) * 100, 100);
+                    progressBar.style.width = pct + '%';
+                    if (pct >= 100) {
+                        progressBar.className = 'h-2 rounded-full transition-all duration-500 bg-red-500';
+                        remainingAmountEl.className = 'text-red-400 font-mono font-bold';
+                    } else if (pct >= 80) {
+                        progressBar.className = 'h-2 rounded-full transition-all duration-500 bg-yellow-500';
+                        remainingAmountEl.className = 'text-yellow-400 font-mono font-bold';
+                    } else {
+                        progressBar.className = 'h-2 rounded-full transition-all duration-500 bg-emerald-500';
+                        remainingAmountEl.className = 'text-emerald-400 font-mono font-bold';
+                    }
+                } else {
+                    progressBar.style.width = '0%';
+                    remainingAmountEl.textContent = 'Sin límite';
+                    remainingAmountEl.className = 'text-emerald-400 font-mono font-bold';
+                }
+            }
+
+            function addExpense() {
+                console.log("Botón Añadir Gasto pulsado");
+                const date = expenseDateInput.value;
+                const amountStr = expenseAmountInput.value.replace(',', '.').trim();
+                const amount = parseFloat(amountStr);
+                const desc = expenseDescInput.value.trim();
+
+                // Resetear errores visuales
+                expenseDateInput.style.borderColor = '#334155';
+                expenseAmountInput.style.borderColor = '#334155';
+                expenseDescInput.style.borderColor = '#334155';
+                errorMsg.classList.add('hidden');
+
+                let hasError = false;
+                if (!date) { expenseDateInput.style.borderColor = '#ef4444'; hasError = true; }
+                if (isNaN(amount) || amount <= 0) { expenseAmountInput.style.borderColor = '#ef4444'; hasError = true; }
+                if (!desc) { expenseDescInput.style.borderColor = '#ef4444'; hasError = true; }
+
+                if (hasError) {
+                    errorMsg.classList.remove('hidden');
+                    return;
+                }
+
+                expenses.push({
+                    id: Date.now().toString(),
+                    date: date,
+                    amount: amount,
+                    description: desc
+                });
+
+                // Ordenar por fecha descendente
+                expenses.sort((a, b) => new Date(b.date) - new Date(a.date));
+                
+                save();
+                updateBudgetUI();
+                renderExpenses();
+                updateFilterOptions();
+
+                // Limpiar campos
+                expenseAmountInput.value = '';
+                expenseDescInput.value = '';
+                expenseAmountInput.focus();
+                
+                // Feedback visual inmediato
+                alert('✅ Gasto añadido correctamente');
+            }
+
+            window.deleteExpense = function(id) {
+                if (confirm('¿Estás seguro de que deseas eliminar este gasto?')) {
+                    expenses = expenses.filter(exp => exp.id !== id);
+                    save();
+                    updateBudgetUI();
+                    renderExpenses();
+                    updateFilterOptions();
+                }
+            };
+
+            function updateFilterOptions() {
+                const uniqueDates = [...new Set(expenses.map(e => e.date))].sort().reverse();
+                historyFilter.innerHTML = '<option value="all">Todas las fechas</option><option value="thisMonth">Este mes</option>';
+                uniqueDates.forEach(d => {
+                    const opt = document.createElement('option');
+                    opt.value = d;
+                    const [y, m, day] = d.split('-');
+                    opt.textContent = `${day}/${m}/${y}`;
+                    historyFilter.appendChild(opt);
+                });
+            }
+
+            function renderExpenses() {
+                const filter = historyFilter.value;
+                const now = new Date();
+                let filtered = expenses;
+
+                if (filter === 'thisMonth') {
+                    filtered = expenses.filter(e => {
+                        const d = new Date(e.date);
+                        return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+                    });
+                } else if (filter !== 'all') {
+                    filtered = expenses.filter(e => e.date === filter);
+                }
+
+                expenseList.innerHTML = '';
+                let periodTotal = 0;
+
+                if (filtered.length === 0) {
+                    expenseList.innerHTML = '<div class="text-center text-slate-500 py-6 text-sm">No hay gastos para esta selección.</div>';
+                    filterTotalBox.classList.add('hidden');
+                } else {
+                    filterTotalBox.classList.remove('hidden');
+                    filtered.forEach((exp) => {
+                        periodTotal += exp.amount;
+                        const [y, m, day] = exp.date.split('-');
+                        const dateStr = `${day}/${m}/${y}`;
+                        
+                        const div = document.createElement('div');
+                        div.className = 'bg-slate-700/50 rounded-lg p-3 flex justify-between items-center border border-slate-600 hover:border-slate-500 transition-colors';
+                        div.innerHTML = `
+                            <div class="flex-1 min-w-0 mr-3">
+                                <span class="text-xs font-mono text-emerald-400 bg-emerald-400/10 px-2 py-0.5 rounded mb-1 inline-block">${dateStr}</span>
+                                <p class="text-sm text-slate-200 truncate font-medium">${exp.description}</p>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="font-mono font-bold text-white whitespace-nowrap">${exp.amount.toFixed(2)} €</span>
+                                <button onclick="deleteExpense('${exp.id}')" class="btn-delete" title="Eliminar">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+                                    </svg>
+                                </button>
+                            </div>
+                        `;
+                        expenseList.appendChild(div);
+                    });
+                }
+                filterTotalAmountEl.textContent = periodTotal.toFixed(2) + ' €';
+            }
+
+            // Event Listeners
+            maxBudgetInput.addEventListener('change', (e) => {
+                maxBudget = parseFloat(e.target.value) || 0;
+                save();
+                updateBudgetUI();
+            });
+
+            addBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                addExpense();
+            });
+
+            expenseDescInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); addExpense(); }
+            });
+            
+            expenseAmountInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); expenseDescInput.focus(); }
+            });
+
+            historyFilter.addEventListener('change', renderExpenses);
+
+            // Arrancar aplicación
+            init();
+        });
+    </script>
+</body>
+</html>
+
